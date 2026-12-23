@@ -1,0 +1,32 @@
+name: Release plugin
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: yarn install --frozen-lockfile
+      - run: yarn build-plugin
+      - name: Set version
+        run: |
+          jq --arg v "$VERSION" '.version = $v' build/plugin/manifest.json > m.json
+          mv m.json build/plugin/manifest.json
+      - name: Publish
+        run: |
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$VERSION" --notes "Fork build" \
+            build/plugin/main.js build/plugin/manifest.json build/plugin/styles.css
